@@ -74,4 +74,19 @@ jobs:
           REDIS_URL: redis://localhost:6379/0
           DJANGO_SETTINGS_MODULE: devsync.settings.dev
         run: |
+          python -u server.py > /tmp/devsync_server.log 2>&1 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 30); do
+            if python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=2)" 2>/dev/null; then
+              echo "DevSync server is ready on port 8000."
+              break
+            fi
+            sleep 1
+          done
+          if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+            echo "DevSync server failed to start:"
+            cat /tmp/devsync_server.log
+            exit 1
+          fi
           pytest -v

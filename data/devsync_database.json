@@ -6739,7 +6739,7 @@
       "name": "Naveen Kumar",
       "username": "naveen6363179",
       "email": "naveen6363179@gmail.com",
-      "password": "demo12345",
+      "password": "pbkdf2_sha256$870000$kMzVJJKT8ZdlYBSWVXIytq$e9JAxVQc0Lg7uVAkHnBV/FDIvfge1exkXkIaoJEI4Do=",
       "role": "Developer",
       "isVerified": true,
       "avatar": "https://lh3.googleusercontent.com/a/ACg8ocI4VwmIJRFJVzdiy-rTpSG5LYnfSCziDPkUtKonH1zkjQ_1Rzdt-A=s96-c",

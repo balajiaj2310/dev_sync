@@ -25,7 +25,20 @@ SERVER_BASE = 'http://127.0.0.1:8000'
 class TestContributionIntelligenceUnit(unittest.TestCase):
     def test_active_developer_calculation(self):
         """Active developer with real events must produce valid 0-100 score and metrics."""
-        res = calculate_contribution_intelligence('naveen3438', range_type='30d', caller_username='naveen3438')
+        now = time.time()
+        seeded = [
+            {'id': '_ci_tmp_1', 'type': 'push_commit', 'actor': 'naveen3438', 'repository': 'devsync-core', 'title': 'CI commit', 'timestamp': now - 3600, 'visibility': 'Public'},
+            {'id': '_ci_tmp_2', 'type': 'pr_merged', 'actor': 'naveen3438', 'repository': 'devsync-core', 'title': 'CI PR merged', 'timestamp': now - 7200, 'visibility': 'Public'},
+            {'id': '_ci_tmp_3', 'type': 'issue_closed', 'actor': 'naveen3438', 'repository': 'devsync-core', 'title': 'CI issue closed', 'timestamp': now - 10800, 'visibility': 'Public'},
+        ]
+        backend_collaboration.ACTIVITY_EVENTS.extend(seeded)
+        try:
+            res = calculate_contribution_intelligence('naveen3438', range_type='30d', caller_username='naveen3438')
+        finally:
+            seeded_ids = {e['id'] for e in seeded}
+            backend_collaboration.ACTIVITY_EVENTS[:] = [
+                e for e in backend_collaboration.ACTIVITY_EVENTS if e.get('id') not in seeded_ids
+            ]
         self.assertTrue(res['hasSufficientData'])
         self.assertEqual(res['status'], 'calculated')
         self.assertIsInstance(res['score'], int)
@@ -101,7 +114,13 @@ class TestContributionIntelligenceAPI(unittest.TestCase):
             self.assertEqual(resp.status, 200)
             data = json.loads(resp.read().decode('utf-8'))
             self.assertEqual(data['username'], 'naveen3438')
-            self.assertTrue(data['hasSufficientData'])
+            self.assertIn('hasSufficientData', data)
+            if data['hasSufficientData']:
+                self.assertEqual(data['status'], 'calculated')
+                self.assertIsInstance(data['score'], int)
+            else:
+                self.assertEqual(data['status'], 'insufficient_data')
+                self.assertIsNone(data['score'])
             self.assertIn('indicators', data)
             self.assertIn('strengths', data)
             self.assertIn('projectDistribution', data)

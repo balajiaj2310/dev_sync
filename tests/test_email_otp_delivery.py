@@ -11,6 +11,9 @@ Verifies:
 """
 
 import unittest
+from unittest.mock import patch
+import smtplib
+import socket
 import urllib.request
 import urllib.parse
 import json
@@ -63,7 +66,14 @@ class TestEmailOTPDelivery(unittest.TestCase):
     def test_01_smtp_configuration_validation_success(self):
         """Test 1: Validate SMTP configuration loading without exposing secrets."""
         import server
-        is_configured, reason, summary = server.validate_smtp_configuration()
+        test_env = {
+            'EMAIL_HOST': 'smtp.gmail.com',
+            'EMAIL_PORT': '587',
+            'EMAIL_HOST_USER': 'devsyncfind@gmail.com',
+            'EMAIL_HOST_PASSWORD': 'test-app-password-ci',
+        }
+        with patch.dict(os.environ, test_env, clear=False):
+            is_configured, reason, summary = server.validate_smtp_configuration()
         self.assertTrue(is_configured, f"SMTP should be valid, but got: {reason}")
         self.assertIsNone(reason)
         self.assertEqual(summary.get('host'), 'smtp.gmail.com')
@@ -140,30 +150,40 @@ class TestEmailOTPDelivery(unittest.TestCase):
     def test_05_smtp_authentication_failure_handling(self):
         """Test 5: When SMTP credentials fail authentication, it reports 502 and never fakes console success."""
         import server
-        original_pass = os.environ.get('EMAIL_HOST_PASSWORD', '')
-        try:
-            os.environ['EMAIL_HOST_PASSWORD'] = 'wrong_invalid_app_password_999'
+        test_env = {
+            'EMAIL_HOST': 'smtp.gmail.com',
+            'EMAIL_PORT': '587',
+            'EMAIL_HOST_USER': 'devsyncfind@gmail.com',
+            'EMAIL_HOST_PASSWORD': 'wrong_invalid_app_password_999',
+        }
+        with patch.dict(os.environ, test_env, clear=False), \
+             patch.object(server, 'send_mail', side_effect=smtplib.SMTPAuthenticationError(535, b'Username and Password not accepted')):
             dispatched, err, is_smtp_configured = server.dispatch_verification_email("auth_fail_test@example.com", "123456")
-            self.assertTrue(is_smtp_configured, "SMTP was configured, so is_smtp_configured must be True")
-            self.assertFalse(dispatched, "Dispatch must report False on auth failure")
-            self.assertIsNotNone(err)
-            self.assertGreater(len(err), 0)
-        finally:
-            os.environ['EMAIL_HOST_PASSWORD'] = original_pass
+        self.assertTrue(is_smtp_configured, "SMTP was configured, so is_smtp_configured must be True")
+        self.assertFalse(dispatched, "Dispatch must report False on auth failure")
+        self.assertIsNotNone(err)
+        self.assertGreater(len(err), 0)
 
     def test_06_smtp_connection_failure_handling(self):
         """Test 6: When SMTP connection fails (bad host/port), it reports 502 and does not fake delivery."""
         import server
-        original_host = os.environ.get('EMAIL_HOST', '')
-        try:
-            os.environ['EMAIL_HOST'] = 'invalid-nonexistent-smtp-domain-test.com'
+        test_env = {
+            'EMAIL_HOST': 'invalid-nonexistent-smtp-domain-test.com',
+            'EMAIL_PORT': '587',
+            'EMAIL_HOST_USER': 'devsyncfind@gmail.com',
+            'EMAIL_HOST_PASSWORD': 'test-app-password-ci',
+        }
+        with patch.dict(os.environ, test_env, clear=False), \
+             patch.object(server, 'send_mail', side_effect=socket.gaierror(-2, 'Name or service not known')):
             dispatched, err, is_smtp_configured = server.dispatch_verification_email("conn_fail_test@example.com", "123456")
-            self.assertTrue(is_smtp_configured)
-            self.assertFalse(dispatched)
-            self.assertIsNotNone(err)
-        finally:
-            os.environ['EMAIL_HOST'] = original_host
+        self.assertTrue(is_smtp_configured)
+        self.assertFalse(dispatched)
+        self.assertIsNotNone(err)
 
+    @unittest.skipUnless(
+        bool(os.environ.get('EMAIL_HOST') and os.environ.get('EMAIL_HOST_USER') and os.environ.get('EMAIL_HOST_PASSWORD')),
+        "Real Gmail SMTP credentials not configured in environment"
+    )
     def test_07_real_smtp_delivery_to_recipient(self):
         """Test 7: Send a real verification email via Gmail SMTP to devsyncfind@gmail.com."""
         test_email = "devsyncfind@gmail.com"

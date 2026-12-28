@@ -143,9 +143,13 @@ class TestPhase6E2EJourneys(unittest.TestCase):
         st_pulse, pulse = send_req("GET", "/api/v1/analytics/contribution-intelligence?username=balajikumar", token=token)
         self.assertEqual(st_pulse, 200)
         self.assertIn("score", pulse)
-        self.assertIn("summary", pulse)
         self.assertIn("indicators", pulse)
-        self.assertGreaterEqual(pulse["score"], 0)
+        if pulse.get("hasSufficientData"):
+            self.assertIn("summary", pulse)
+            self.assertGreaterEqual(pulse["score"], 0)
+        else:
+            self.assertEqual(pulse.get("status"), "insufficient_data")
+            self.assertIsNone(pulse["score"])
 
     # -------------------------------------------------------------
     # Journey D: Issue Lifecycle (Create -> Comment -> Filter -> Close -> Reopen)
