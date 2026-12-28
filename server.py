@@ -148,6 +148,7 @@ from backend_collaboration import (
 )
 import backend_execution
 import backend_workspace
+import backend_terminal
 
 def dispatch_verification_email(email, otp):
     """
@@ -1668,6 +1669,42 @@ class DevSyncHTTPHandler(http.server.SimpleHTTPRequestHandler):
                 repo_id, branch, host_url=host_url, auth_user=auth_user
             )
             self.send_json(status_code, data)
+            return
+
+        # GET /api/v1/workspace/<repo_id>/terminal/stream (SSE live terminal output)
+        m_ws_term_stream = re.match(r'^/api/(?:v1/)?workspace/([^/]+)/terminal/stream/?$', path)
+        if m_ws_term_stream:
+            if not backend_terminal.is_loopback_client(self.client_address):
+                self.send_json(403, {'error': 'Interactive local terminal is restricted to localhost.'})
+                return
+            repo_id = m_ws_term_stream.group(1)
+            query = urllib.parse.parse_qs(url_parts.query)
+            session_id = query.get('session', [''])[0]
+            try:
+                since = int(query.get('since', ['0'])[0])
+            except ValueError:
+                since = 0
+            auth_user = self.get_authenticated_user()
+            ok, stream_gen, err_data, status_code = backend_terminal.open_terminal_stream(
+                repo_id, session_id, since=since, auth_user=auth_user
+            )
+            if not ok or stream_gen is None:
+                self.send_json(status_code, err_data or {'error': 'Unable to open terminal stream'})
+                return
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
+            self.send_header('Cache-Control', 'no-cache, no-transform')
+            self.send_header('X-Accel-Buffering', 'no')
+            self.send_header('Connection', 'close')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-DevSync-User')
+            self.end_headers()
+            try:
+                for chunk in stream_gen:
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
             return
 
         # ------------------------------------------------------------------
@@ -3895,6 +3932,48 @@ Valid for 10 minutes.
                 repo_id, branch, file_path, source_code, language=language,
                 stdin=stdin, args=args, auth_user=auth_user, provider_name=provider_name
             )
+            self.send_json(status_code, data)
+            return
+
+        # POST /api/v1/workspace/<repo_id>/terminal/(start|input|stop)
+        m_ws_term = re.match(r'^/api/(?:v1/)?workspace/([^/]+)/terminal/(start|input|stop)/?$', path)
+        if m_ws_term:
+            if not backend_terminal.is_loopback_client(self.client_address):
+                self.send_json(403, {'error': 'Interactive local terminal is restricted to localhost.'})
+                return
+            repo_id, action = m_ws_term.group(1), m_ws_term.group(2)
+            length = int(self.headers.get('Content-Length', 0))
+            post_data = self.rfile.read(length) if length > 0 else b'{}'
+            try:
+                body = json.loads(post_data.decode('utf-8'))
+            except Exception:
+                self.send_json(400, {'error': 'Invalid JSON in request body'})
+                return
+            auth_user = self.get_authenticated_user()
+
+            if action == 'start':
+                ok, data, status_code = backend_terminal.start_terminal_session(
+                    repo_id,
+                    mode=body.get('mode', 'repl'),
+                    source_code=body.get('sourceCode', body.get('source_code', '')),
+                    language=body.get('language', 'python'),
+                    file_path=body.get('filePath', body.get('path', '')),
+                    auth_user=auth_user,
+                )
+            elif action == 'input':
+                ok, data, status_code = backend_terminal.write_terminal_input(
+                    repo_id,
+                    session_id=body.get('sessionId', body.get('session_id', '')),
+                    text=str(body.get('input', body.get('text', ''))),
+                    newline=bool(body.get('newline', True)),
+                    auth_user=auth_user,
+                )
+            else:
+                ok, data, status_code = backend_terminal.stop_terminal_session(
+                    repo_id,
+                    session_id=body.get('sessionId', body.get('session_id', '')),
+                    auth_user=auth_user,
+                )
             self.send_json(status_code, data)
             return
 

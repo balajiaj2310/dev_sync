@@ -344,6 +344,10 @@
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                   <span>Input (stdin)</span>
                 </button>
+                <button type="button" class="panel-tab" data-tab="terminal">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                  <span>Terminal</span>
+                </button>
                 <button type="button" class="panel-tab" data-tab="history">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
                   <span>History</span>
@@ -398,6 +402,27 @@
                 <textarea id="stdinInput" class="stdin-textarea" placeholder="Enter input text for stdin..."></textarea>
                 <div style="display: flex; justify-content: flex-end;">
                   <button type="button" class="btn btn-primary btn-sm" id="runWithStdinBtn">Run with Input</button>
+                </div>
+              </div>
+
+              <!-- Interactive Terminal View -->
+              <div id="viewTerminal" class="terminal-container" style="display: none;">
+                <div class="terminal-toolbar">
+                  <div class="terminal-status-wrap">
+                    <span class="terminal-status-dot" id="terminalStatusDot"></span>
+                    <span id="terminalStatusText">Idle</span>
+                  </div>
+                  <div class="terminal-actions">
+                    <button type="button" class="btn btn-outline btn-sm" id="terminalRunFileBtn">Run File</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="terminalStartReplBtn">Python REPL</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="terminalStopBtn" disabled>Stop</button>
+                  </div>
+                </div>
+                <pre class="console-output-text terminal-output" id="terminalOutput">Click "Python REPL" for an interactive Python shell, or "Run File" to run the active Python file interactively.</pre>
+                <div class="terminal-input-row">
+                  <span class="terminal-prompt" id="terminalPrompt">&gt;</span>
+                  <input type="text" id="terminalInput" class="terminal-input" placeholder="Type input or Python code and press Enter..." autocomplete="off" spellcheck="false" disabled />
+                  <button type="button" class="btn btn-primary btn-sm" id="terminalSendBtn" disabled>Send</button>
                 </div>
               </div>
 

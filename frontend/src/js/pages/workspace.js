@@ -29,6 +29,14 @@ let monacoModels = new Map(); // path → monaco.editor.ITextModel
 // Tab management state
 let openTabs = [];      // Array of { path, name, language, dirty, content }
 let activeTabPath = null;
+let activeBottomTab = 'output';
+
+// Interactive terminal state
+let terminalSessionId = null;
+let terminalStreamController = null;
+let terminalRunning = false;
+let terminalHistory = [];
+let terminalHistoryIndex = -1;
 
 // Flat file list for Quick Picker and Global Search
 let flatFileList = []; // Array of { path, name }
@@ -87,7 +95,7 @@ function setupEventListeners() {
 
   // Topbar actions
   document.getElementById('saveBtn')?.addEventListener('click', saveActiveFile);
-  document.getElementById('runBtn')?.addEventListener('click', runActiveCode);
+  document.getElementById('runBtn')?.addEventListener('click', () => runActiveCode());
   document.getElementById('openIdeBtn')?.addEventListener('click', openIdeModal);
   document.getElementById('refreshTreeBtn')?.addEventListener('click', () => loadFileTree());
 
@@ -135,6 +143,11 @@ function setupEventListeners() {
 
   // Clear output
   document.getElementById('clearOutputBtn')?.addEventListener('click', () => {
+    if (activeBottomTab === 'terminal') {
+      const termOut = document.getElementById('terminalOutput');
+      if (termOut) termOut.textContent = '';
+      return;
+    }
     const stdout = document.getElementById('stdoutText');
     const stderr = document.getElementById('stderrText');
     if (stdout) stdout.textContent = '';
@@ -148,6 +161,9 @@ function setupEventListeners() {
     const stdin = document.getElementById('stdinInput')?.value || '';
     runActiveCode(stdin);
   });
+
+  // Interactive terminal controls
+  initTerminalControls();
 
   // Modal triggers
   document.getElementById('newFileBtn')?.addEventListener('click', () => showModal('newFileModal'));
@@ -805,12 +821,13 @@ export async function runActiveCode(stdinValue = '') {
   document.getElementById('aiFixBtnContainer').style.display = 'none';
 
   try {
+    const safeStdin = typeof stdinValue === 'string' ? stdinValue : '';
     const res = await WorkspaceService.executeCode(currentRepoId, {
       branch: currentBranch,
       filePath,
       sourceCode: content,
       language,
-      stdin: stdinValue || document.getElementById('stdinInput')?.value || ''
+      stdin: safeStdin || document.getElementById('stdinInput')?.value || ''
     });
 
     const metaBar = document.getElementById('consoleMetaBar');
@@ -1527,22 +1544,32 @@ function closeAiDrawer() {
 
 // ─── Bottom panel tab switching ─────────────────────────────────────────
 function switchBottomPanelView(viewKey) {
-  const views = ['Output', 'Errors', 'Stdin', 'History', 'Git', 'Todo'];
+  activeBottomTab = (viewKey || 'output').toLowerCase();
+  const views = ['Output', 'Errors', 'Stdin', 'Terminal', 'History', 'Git', 'Todo'];
   views.forEach(v => {
     const el = document.getElementById(`view${v}`);
-    if (el) el.style.display = v.toLowerCase() === viewKey.toLowerCase() ? 'block' : 'none';
+    if (el) {
+      if (v.toLowerCase() === activeBottomTab) {
+        el.style.display = v === 'Terminal' ? 'flex' : 'block';
+      } else {
+        el.style.display = 'none';
+      }
+    }
   });
 
   document.querySelectorAll('.panel-tab').forEach(t => {
-    t.classList.toggle('active', t.getAttribute('data-tab')?.toLowerCase() === viewKey.toLowerCase());
+    t.classList.toggle('active', t.getAttribute('data-tab')?.toLowerCase() === activeBottomTab);
   });
 
-  if (viewKey === 'history') loadExecutionHistory();
-  if (viewKey === 'git') loadGitStatus();
-  if (viewKey === 'todo' && monacoEditorInstance && window.monaco) {
+  if (activeBottomTab === 'history') loadExecutionHistory();
+  if (activeBottomTab === 'git') loadGitStatus();
+  if (activeBottomTab === 'todo' && monacoEditorInstance && window.monaco) {
     import('../services/workspace-extensions.js').then(({ renderTodoTree }) => {
       renderTodoTree(monacoEditorInstance, window.monaco);
     });
+  }
+  if (activeBottomTab === 'terminal' && terminalRunning) {
+    document.getElementById('terminalInput')?.focus();
   }
 }
 
@@ -1821,4 +1848,197 @@ function debounce(fn, delay) {
     clearTimeout(timer);
     timer = setTimeout(() => fn(...args), delay);
   };
+}
+
+/* --------------------------------------------------------------------------
+ * Interactive Python Terminal Controls
+ * -------------------------------------------------------------------------- */
+function initTerminalControls() {
+  document.getElementById('terminalRunFileBtn')?.addEventListener('click', () => startTerminal('run'));
+  document.getElementById('terminalStartReplBtn')?.addEventListener('click', () => startTerminal('repl'));
+  document.getElementById('terminalStopBtn')?.addEventListener('click', () => stopTerminal(true));
+  document.getElementById('terminalSendBtn')?.addEventListener('click', submitTerminalInput);
+
+  const inputEl = document.getElementById('terminalInput');
+  inputEl?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      submitTerminalInput();
+    } else if (e.key === 'ArrowUp') {
+      if (terminalHistory.length === 0) return;
+      e.preventDefault();
+      if (terminalHistoryIndex < terminalHistory.length - 1) {
+        terminalHistoryIndex += 1;
+      }
+      inputEl.value = terminalHistory[terminalHistory.length - 1 - terminalHistoryIndex] || '';
+    } else if (e.key === 'ArrowDown') {
+      if (terminalHistory.length === 0) return;
+      e.preventDefault();
+      if (terminalHistoryIndex > 0) {
+        terminalHistoryIndex -= 1;
+        inputEl.value = terminalHistory[terminalHistory.length - 1 - terminalHistoryIndex] || '';
+      } else {
+        terminalHistoryIndex = -1;
+        inputEl.value = '';
+      }
+    }
+  });
+
+  window.addEventListener('beforeunload', () => {
+    if (terminalSessionId) {
+      try {
+        WorkspaceService.stopTerminal(currentRepoId, terminalSessionId).catch(() => {});
+      } catch (_) {}
+    }
+  });
+}
+
+function setTerminalUIState(state, label) {
+  const dot = document.getElementById('terminalStatusDot');
+  const text = document.getElementById('terminalStatusText');
+  const input = document.getElementById('terminalInput');
+  const sendBtn = document.getElementById('terminalSendBtn');
+  const stopBtn = document.getElementById('terminalStopBtn');
+
+  terminalRunning = state === 'running';
+  if (dot) {
+    dot.classList.remove('running', 'error');
+    if (state === 'running') dot.classList.add('running');
+    if (state === 'error') dot.classList.add('error');
+  }
+  if (text) text.textContent = label || (state === 'running' ? 'Running' : 'Idle');
+  if (input) input.disabled = !terminalRunning;
+  if (sendBtn) sendBtn.disabled = !terminalRunning;
+  if (stopBtn) stopBtn.disabled = !terminalRunning;
+}
+
+function appendTerminalText(text, className = '') {
+  const out = document.getElementById('terminalOutput');
+  if (!out || !text) return;
+  if (className) {
+    const span = document.createElement('span');
+    span.className = className;
+    span.textContent = text;
+    out.appendChild(span);
+  } else {
+    out.appendChild(document.createTextNode(text));
+  }
+  out.scrollTop = out.scrollHeight;
+}
+
+async function startTerminal(mode) {
+  switchBottomPanelView('terminal');
+  const panel = document.getElementById('bottomPanel');
+  if (panel) panel.classList.remove('collapsed');
+
+  if (terminalSessionId) {
+    await stopTerminal(false);
+  }
+
+  const out = document.getElementById('terminalOutput');
+  if (out) out.textContent = '';
+
+  const language = document.getElementById('workspaceLangSelect')?.value || 'python';
+  const sourceCode = mode === 'run' ? getEditorContent() : '';
+  const filePath = activeTabPath || 'main.py';
+
+  if (mode === 'run' && !sourceCode.trim()) {
+    appendTerminalText('[Notice] Editor is empty. Open or write a Python script first.\n', 'terminal-line-meta');
+    setTerminalUIState('idle', 'Idle');
+    return;
+  }
+
+  setTerminalUIState('idle', 'Starting...');
+  try {
+    const res = await WorkspaceService.startTerminal(currentRepoId, {
+      mode,
+      sourceCode,
+      language: mode === 'repl' ? 'python' : language,
+      filePath
+    });
+
+    terminalSessionId = res.sessionId;
+    setTerminalUIState('running', `${res.label || (mode === 'repl' ? 'Python REPL' : filePath)} (Python ${res.pythonVersion || '3'})`);
+    appendTerminalText(`[Started ${res.label || mode} — Python ${res.pythonVersion || '3'}]\n`, 'terminal-line-meta');
+
+    if (terminalStreamController) {
+      terminalStreamController.abort();
+    }
+    terminalStreamController = new AbortController();
+
+    const activeSid = terminalSessionId;
+    WorkspaceService.streamTerminal(currentRepoId, activeSid, {
+      signal: terminalStreamController.signal,
+      onEvent: (ev) => {
+        if (terminalSessionId !== activeSid) return;
+        if (ev.type === 'stdout') {
+          appendTerminalText(ev.data || '');
+        } else if (ev.type === 'stderr') {
+          appendTerminalText(ev.data || '', 'terminal-line-err');
+        } else if (ev.type === 'exit') {
+          appendTerminalText(`\n[Process exited with code ${ev.exit_code}]\n`, 'terminal-line-meta');
+          terminalSessionId = null;
+          setTerminalUIState(ev.exit_code === 0 ? 'idle' : 'error', `Exited (${ev.exit_code})`);
+        }
+      },
+      onError: (err) => {
+        if (terminalSessionId !== activeSid) return;
+        appendTerminalText(`\n[Terminal stream error: ${err.message}]\n`, 'terminal-line-err');
+        setTerminalUIState('error', 'Disconnected');
+      },
+      onClose: () => {
+        if (terminalSessionId === activeSid && terminalRunning) {
+          terminalSessionId = null;
+          setTerminalUIState('idle', 'Closed');
+        }
+      }
+    });
+
+    document.getElementById('terminalInput')?.focus();
+  } catch (err) {
+    appendTerminalText(`[Failed to start terminal: ${err.message}]\n`, 'terminal-line-err');
+    setTerminalUIState('error', 'Error');
+  }
+}
+
+async function submitTerminalInput() {
+  const input = document.getElementById('terminalInput');
+  if (!input || !terminalSessionId || !terminalRunning) return;
+  const val = input.value;
+  input.value = '';
+
+  if (val.length > 0 && terminalHistory[terminalHistory.length - 1] !== val) {
+    terminalHistory.push(val);
+    if (terminalHistory.length > 100) terminalHistory.shift();
+  }
+  terminalHistoryIndex = -1;
+
+  appendTerminalText(`${val}\n`, 'terminal-line-in');
+  try {
+    await WorkspaceService.sendTerminalInput(currentRepoId, terminalSessionId, val, true);
+  } catch (err) {
+    appendTerminalText(`[Input error: ${err.message}]\n`, 'terminal-line-err');
+  }
+  input.focus();
+}
+
+async function stopTerminal(logMessage = true) {
+  const sid = terminalSessionId;
+  terminalSessionId = null;
+
+  if (terminalStreamController) {
+    terminalStreamController.abort();
+    terminalStreamController = null;
+  }
+
+  if (sid) {
+    try {
+      await WorkspaceService.stopTerminal(currentRepoId, sid);
+    } catch (_) {}
+  }
+
+  if (logMessage) {
+    appendTerminalText('\n[Session stopped]\n', 'terminal-line-meta');
+  }
+  setTerminalUIState('idle', 'Stopped');
 }

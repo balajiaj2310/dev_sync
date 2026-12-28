@@ -653,9 +653,10 @@ class MockExecutionProvider(BaseExecutionProvider):
             try:
                 import subprocess, sys
                 t0 = time.time()
+                safe_stdin = request.stdin if isinstance(request.stdin, str) else ''
                 proc = subprocess.run(
                     [sys.executable, '-c', code],
-                    input=request.stdin or '',
+                    input=safe_stdin,
                     capture_output=True,
                     text=True,
                     timeout=timeout_sec
@@ -691,9 +692,10 @@ class MockExecutionProvider(BaseExecutionProvider):
             try:
                 import subprocess
                 t0 = time.time()
+                safe_stdin = request.stdin if isinstance(request.stdin, str) else ''
                 proc = subprocess.run(
                     ['node', '-e', code],
-                    input=request.stdin or '',
+                    input=safe_stdin,
                     capture_output=True,
                     text=True,
                     timeout=timeout_sec

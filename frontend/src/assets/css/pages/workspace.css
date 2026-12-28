@@ -1792,3 +1792,112 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Interactive Terminal View (additive, matches existing console styling) */
+.terminal-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+}
+
+.terminal-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.terminal-status-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.terminal-status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #94a3b8;
+}
+
+.terminal-status-dot.running {
+  background-color: #10b981;
+}
+
+.terminal-status-dot.error {
+  background-color: #dc2626;
+}
+
+.terminal-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.terminal-output {
+  flex: 1;
+  min-height: 48px;
+  overflow-y: auto;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: #1e293b;
+}
+
+.terminal-line-err {
+  color: #dc2626;
+}
+
+.terminal-line-in {
+  color: #0284c7;
+}
+
+.terminal-line-meta {
+  color: #64748b;
+}
+
+.terminal-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.terminal-prompt {
+  color: #0284c7;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 0 2px;
+  user-select: none;
+}
+
+.terminal-input {
+  flex: 1;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  color: #1e293b;
+  background-color: #ffffff;
+  outline: none;
+}
+
+.terminal-input:focus {
+  border-color: #0284c7;
+}
+
+.terminal-input:disabled {
+  background-color: #f1f5f9;
+  color: #94a3b8;
+}

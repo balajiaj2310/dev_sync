@@ -192,5 +192,82 @@ export const WorkspaceService = {
   getArchiveUrl(repoId, branch) {
     const b = branch ? `?branch=${encodeURIComponent(branch)}` : '';
     return `${APP_CONFIG.apiBaseUrl}/workspace/${encodeURIComponent(repoId)}/archive.zip${b}`;
+  },
+
+  /**
+   * Start an interactive Python terminal session (repl or run mode)
+   */
+  async startTerminal(repoId, { mode = 'repl', sourceCode = '', language = 'python', filePath = '' } = {}) {
+    return await apiClient.post(`/workspace/${encodeURIComponent(repoId)}/terminal/start`, {
+      mode,
+      sourceCode,
+      language,
+      filePath
+    });
+  },
+
+  /**
+   * Send stdin input to an active terminal session
+   */
+  async sendTerminalInput(repoId, sessionId, input, newline = true) {
+    return await apiClient.post(`/workspace/${encodeURIComponent(repoId)}/terminal/input`, {
+      sessionId,
+      input,
+      newline
+    });
+  },
+
+  /**
+   * Stop an active terminal session
+   */
+  async stopTerminal(repoId, sessionId) {
+    return await apiClient.post(`/workspace/${encodeURIComponent(repoId)}/terminal/stop`, {
+      sessionId
+    });
+  },
+
+  /**
+   * Open an authenticated SSE stream for live terminal output via fetch
+   */
+  streamTerminal(repoId, sessionId, { onEvent, onError, onClose, signal } = {}) {
+    const url = `${APP_CONFIG.apiBaseUrl}/workspace/${encodeURIComponent(repoId)}/terminal/stream?session=${encodeURIComponent(sessionId)}`;
+    const headers = apiClient.getHeaders();
+    delete headers['Content-Type'];
+    headers['Accept'] = 'text/event-stream';
+
+    return fetch(url, { method: 'GET', headers, signal })
+      .then(async (res) => {
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || `HTTP Error ${res.status}`);
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const parts = buffer.split('\n\n');
+          buffer = parts.pop() || '';
+          for (const block of parts) {
+            for (const line of block.split('\n')) {
+              if (line.startsWith('data: ')) {
+                try {
+                  const ev = JSON.parse(line.slice(6));
+                  if (onEvent) onEvent(ev);
+                } catch (_) {}
+              }
+            }
+          }
+        }
+        if (onClose) onClose();
+      })
+      .catch((err) => {
+        if (err && err.name === 'AbortError') return;
+        if (onError) onError(err);
+      });
   }
 };
