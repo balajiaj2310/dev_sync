@@ -13,12 +13,12 @@ import zipfile
 import json
 from typing import Dict, Any
 
-from backend_collaboration import REPOSITORIES, ACTIVITY_EVENTS
-from backend_execution import (
+from backend.repository.collaboration import REPOSITORIES, ACTIVITY_EVENTS
+from backend.execution.runner import (
     SUPPORTED_LANGUAGES, ExecutionProviderFactory, MockExecutionProvider,
     ExecutionRequest, ExecutionResult, ExecutionHistoryStore
 )
-import backend_workspace
+from backend.workspace import workspace as backend_workspace
 
 
 class TestCodeWorkspaceSuite(unittest.TestCase):

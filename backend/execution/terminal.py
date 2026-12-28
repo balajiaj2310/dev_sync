@@ -17,7 +17,7 @@ import threading
 import time
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
-from backend_collaboration import check_repo_permissions, get_repository_by_id_or_name
+from backend.repository.collaboration import check_repo_permissions, get_repository_by_id_or_name
 
 MAX_SESSIONS = 10
 IDLE_TIMEOUT_SECONDS = 300

@@ -15,7 +15,7 @@ from apps.repositories.models import Repository
 from apps.pulls.models import PullRequest
 from apps.security.throttles import VoiceAIRateThrottle
 from .models import AIMentorConversation, AIMentorMessage
-import backend_voice_ai
+from backend.ai import voice_ai as backend_voice_ai
 
 logger = logging.getLogger(__name__)
 

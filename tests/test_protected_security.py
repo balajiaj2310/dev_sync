@@ -71,7 +71,7 @@ class TestProtectedSecurity(unittest.TestCase):
 
     def test_01_account_html_contains_no_sensitive_forms(self):
         """CRITICAL: account.html must not contain password change forms or 2FA enrollment forms directly."""
-        account_path = os.path.join(os.path.dirname(__file__), "frontend", "src", "pages", "settings", "account.html")
+        account_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend", "src", "pages", "settings", "account.html")
         with open(account_path, "r", encoding="utf-8") as f:
             content = f.read()
 
@@ -187,7 +187,7 @@ class TestProtectedSecurity(unittest.TestCase):
 
     def test_06_real_totp_2fa_workflow(self):
         """Test full 2FA lifecycle: Setup -> Verify & Enable with RFC 6238 TOTP -> Recovery Codes -> Disable."""
-        from backend_settings import TOTPManager
+        from backend.auth.settings_security import TOTPManager
 
         # Step 1: Request 2FA Setup (requires password verification)
         status, setup_data, _ = request("POST", "/api/v1/auth/2fa/setup", {

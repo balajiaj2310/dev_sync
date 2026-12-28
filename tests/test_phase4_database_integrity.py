@@ -12,8 +12,8 @@ import unittest
 import json
 import os
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "data", "devsync_database.json")
-REPOS_DIR = os.path.join(os.path.dirname(__file__), "data", "repositories")
+DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "devsync_database.json")
+REPOS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "repositories")
 
 
 class TestPhase4DatabaseIntegrity(unittest.TestCase):

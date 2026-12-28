@@ -22,7 +22,7 @@ BASE_URL = "http://127.0.0.1:8000"
 class TestPhase3FrontendStatic(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.pages_dir = os.path.join(os.path.dirname(__file__), "frontend", "src", "pages")
+        cls.pages_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend", "src", "pages")
         cls.html_files = []
         for root, dirs, files in os.walk(cls.pages_dir):
             for f in files:
@@ -59,7 +59,7 @@ class TestPhase3FrontendStatic(unittest.TestCase):
     def test_03_referenced_css_stylesheets_exist(self):
         """All CSS stylesheets referenced via <link rel="stylesheet"> must exist on disk."""
         missing_css = []
-        frontend_root = os.path.join(os.path.dirname(__file__), "frontend")
+        frontend_root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend")
         
         for rel_page in self.html_files:
             file_path = os.path.join(self.pages_dir, rel_page)
@@ -91,7 +91,7 @@ class TestPhase3FrontendStatic(unittest.TestCase):
     def test_04_referenced_js_scripts_exist(self):
         """All JS scripts referenced via <script src="..."> must exist on disk."""
         missing_js = []
-        frontend_root = os.path.join(os.path.dirname(__file__), "frontend")
+        frontend_root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend")
         
         for rel_page in self.html_files:
             file_path = os.path.join(self.pages_dir, rel_page)

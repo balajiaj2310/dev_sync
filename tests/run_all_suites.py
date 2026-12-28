@@ -5,26 +5,31 @@ reporting status, execution time, and aggregate pass/fail metrics.
 """
 
 import unittest
+import os
 import sys
 import time
 
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
 SUITES = [
     # Baseline suites
-    "test_collaboration_api",
-    "test_contribution_intelligence",
-    "test_improvements",
-    "test_notifications_page",
-    "test_password_recovery_suite",
-    "test_protected_security",
-    "test_settings_and_profile",
-    "test_v2_features",
-    "test_voice_ai",
+    "tests.test_collaboration_api",
+    "tests.test_contribution_intelligence",
+    "tests.test_improvements",
+    "tests.test_notifications_page",
+    "tests.test_password_recovery_suite",
+    "tests.test_protected_security",
+    "tests.test_settings_and_profile",
+    "tests.test_v2_features",
+    "tests.test_voice_ai",
     # Deep QA & Verification suites
-    "test_phase2_backend_deep",
-    "test_phase3_frontend_static",
-    "test_phase4_database_integrity",
-    "test_phase5_security_audit",
-    "test_phase6_e2e_journeys",
+    "tests.test_phase2_backend_deep",
+    "tests.test_phase3_frontend_static",
+    "tests.test_phase4_database_integrity",
+    "tests.test_phase5_security_audit",
+    "tests.test_phase6_e2e_journeys",
     "tests.test_e2e_feature_repairs",
     "tests.test_email_otp_delivery",
     "tests.test_code_workspace_suite",

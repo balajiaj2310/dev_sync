@@ -17,8 +17,8 @@ import urllib.parse
 import json
 import time
 
-import backend_collaboration
-from backend_collaboration import calculate_contribution_intelligence
+from backend.repository import collaboration as backend_collaboration
+from backend.repository.collaboration import calculate_contribution_intelligence
 
 SERVER_BASE = 'http://127.0.0.1:8000'
 

@@ -15,12 +15,12 @@ import hashlib
 import urllib.parse
 from typing import Dict, List, Any, Optional, Tuple
 
-from backend_collaboration import (
+from backend.repository.collaboration import (
     REPOSITORIES, ACTIVITY_EVENTS, get_repository_by_id_or_name,
     check_repo_permissions, record_activity_event, sanitize_file_path
 )
 
-from backend_execution import (
+from backend.execution.runner import (
     SUPPORTED_LANGUAGES, ExecutionProviderFactory, ExecutionRequest,
     ExecutionResult, ExecutionHistoryStore, detect_language_from_path,
     normalize_language

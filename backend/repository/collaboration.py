@@ -1194,7 +1194,7 @@ def calculate_contribution_intelligence(username, range_type='30d', project_filt
     - Project Contribution Breakdown (thin proportional comparison bars)
     - Verified 'insufficient_data' state when activity evidence is lacking (< 2 events)
     """
-    import backend_issues_prs_chat
+    from backend.collaboration import issues_prs_chat as backend_issues_prs_chat
 
     now = time.time()
     days = 90 if range_type == '90d' else (7 if range_type == '7d' else 30)

@@ -97,7 +97,7 @@ def calculate_contribution_intelligence(
     # Check for legacy fallback in backend_collaboration if user has few DB events
     if total_evidence < 2:
         try:
-            import backend_collaboration
+            from backend.repository import collaboration as backend_collaboration
 
             return backend_collaboration.calculate_contribution_intelligence(
                 username=username,

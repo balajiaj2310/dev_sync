@@ -389,8 +389,8 @@ class RepositoryActivityView(APIView):
         return Response(CommitSerializer(commits, many=True).data)
 
 from django.http import HttpResponse
-import backend_workspace
-import backend_execution
+from backend.workspace import workspace as backend_workspace
+from backend.execution import runner as backend_execution
 
 
 class WorkspaceInfoView(APIView):
